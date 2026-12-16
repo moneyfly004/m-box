@@ -624,6 +624,13 @@ class ProxyNode {
     required String password,
   }) {
     final r = Map<String, dynamic>.from(raw);
+    // raw 是 Clash 节点映射（小写 server/port/password）。连接时配置生成在
+    // isolate 里会重新执行 ProxyNode.fromClashMap(raw)，所以小写键必须同步
+    // 更新，否则内核拿到的仍是旧凭据（TTL 刷新等于白做）。大写键保留，
+    // 兼容读取它们的旧调用方。
+    r['server'] = server;
+    r['port'] = port;
+    r['password'] = password;
     r['Server'] = server;
     r['Port'] = port;
     r['Password'] = password;
