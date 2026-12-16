@@ -100,3 +100,39 @@ Dart 侧控制面（`proxy_core.dart`）因此只做两件事：模式值用 `Ru
 - `test/kernel_speed_test_lab_test.dart`：起真实 sing-box（mixed 入站 + 用户名口令）
   做「TCP 测速假阳性 vs 内核测速如实失败」的对照实验
 - CI 会下载真实的 `sing-box`（linux/darwin/windows）跑 `check` 与 Clash API 行为验证
+
+## 7. 节点 multiplex（yamux/smux）与 sing-box JSON 导入
+
+部分节点（例如神灯 MagicLamp 的 Trojan 节点）在服务端强制使用 sing-box 的
+`multiplex: {enabled: true, protocol: yamux, padding: true}`，普通 Trojan 直接连接会被
+TLS 层拒绝（`TLS packet length too long`）。MBox 现在支持两条导入路径：
+
+1. **Clash `smux` 字段**：`ProxyNode.raw` 保留 `smux`，`SingBoxConfigBuilder` 将其
+   归一化为 sing-box 出站的 `multiplex`。示例：
+
+   ```yaml
+   proxies:
+     - name: MagicLamp
+       type: trojan
+       server: 171.15.37.202
+       port: 59443
+       password: "..."
+       sni: ""
+       skip-cert-verify: true
+       smux:
+         enable: true
+         protocol: yamux
+         padding: true
+   ```
+
+2. **sing-box JSON 订阅**：订阅接口直接返回 `{"outbounds":[...]}` 时，
+   `SubscriptionService` 会解析其中的节点（跳过 selector/direct/block），保留
+   `tls`、`transport`、`reality`、`multiplex` 后再由 `SingBoxConfigBuilder` 重建配置。
+   这允许把神灯的 `shendeng_singbox.json` 托管成订阅地址后由 MBox 直接加载。
+
+边界：`multiplex` 只写入 `vless/vmess/trojan/shadowsocks` 出站；非 TCP 出站
+（hysteria2/tuic/anytls 等）不写入，避免 sing-box 因不支持字段而拒绝整份配置。
+
+测试：`test/singbox_multiplex_import_test.dart`（JSON/Clash 解析、multiplex 归一化、
+非 TCP 保护）。已用真实神灯 VIP 节点验证：MBox 生成的 sing-box 配置经其内置
+`sing-box 1.14.4` 实连成功（出口 `103.197.71.119`）。

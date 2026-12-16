@@ -38,7 +38,9 @@ class SingBoxConfigBuilder {
   static String generateSecret() {
     final rng = Random.secure();
     return List.generate(
-        16, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      16,
+      (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
   }
 
   /// 生成完整 sing-box 配置（Map 形式，由调用方 jsonEncode 后写入文件）。
@@ -73,14 +75,14 @@ class SingBoxConfigBuilder {
     final secret = clashApiSecret ?? generateSecret();
     final isTun = tunMode != 'off';
     final ports = _sanitizePorts(localPort, clashApiPort);
-    final stack =
-        const {'system', 'gvisor', 'mixed'}.contains(tunStack) ? tunStack : 'gvisor';
+    final stack = const {'system', 'gvisor', 'mixed'}.contains(tunStack)
+        ? tunStack
+        : 'gvisor';
     // fake-ip 生效条件与旧版一致：显式选择，或 auto 且走 TUN
     final useFakeIp =
         dnsMode == 'fake-ip' || (dnsMode != 'redir-host' && isTun);
 
-    final built =
-        buildOutbounds(nodes, udpSkipCertVerify: udpSkipCertVerify);
+    final built = buildOutbounds(nodes, udpSkipCertVerify: udpSkipCertVerify);
     final nodeOutbounds = built.outbounds;
     final names = built.names;
     final defaultNode = names.contains(selectedTag)
@@ -92,19 +94,13 @@ class SingBoxConfigBuilder {
       'type': 'selector',
       'tag': 'select',
       // select 组默认选中项放首位：重启后线路不丢
-      'outbounds': [
-        ...names.where((n) => n != defaultNode),
-        'direct',
-      ],
+      'outbounds': [...names.where((n) => n != defaultNode), 'direct'],
     };
     if (defaultNode != null) {
       (selector['outbounds'] as List).insert(0, defaultNode);
       selector['default'] = defaultNode;
     }
-    final outbounds = <Map<String, dynamic>>[
-      selector,
-      ...nodeOutbounds,
-    ];
+    final outbounds = <Map<String, dynamic>>[selector, ...nodeOutbounds];
 
     // ===== DNS =====
     final useGeo = geoReady && ruleSetDir != null;
@@ -150,7 +146,11 @@ class SingBoxConfigBuilder {
       // 内网/本地点名一律真实解析，绝不进 fake-ip
       {
         'domain_suffix': [
-          'lan', 'local', 'localhost', 'localdomain', 'home.arpa',
+          'lan',
+          'local',
+          'localhost',
+          'localdomain',
+          'home.arpa',
           ...fakeIpFilterExtra.where((e) => e.trim().isNotEmpty),
         ],
         'server': 'dns-local',
@@ -166,7 +166,11 @@ class SingBoxConfigBuilder {
         },
       // 国内域名走国内 DNS（快、不被劫持）；境外域名兜底走远程 DNS（经节点，
       // 拿到干净 IP，解决 google/YouTube 打不开）
-      if (useGeo) {'rule_set': ['geosite-cn'], 'server': 'dns-main'},
+      if (useGeo)
+        {
+          'rule_set': ['geosite-cn'],
+          'server': 'dns-main',
+        },
       {'server': 'dns-proxy'},
     ];
 
@@ -208,22 +212,14 @@ class SingBoxConfigBuilder {
       {'protocol': 'dns', 'action': 'hijack-dns'},
 
       // ---- 全局模式：本地/局域网直连，其余全部走代理 ----
-      {
-        'clash_mode': 'Global',
-        'ip_cidr': lanCidrs,
-        'outbound': 'direct',
-      },
+      {'clash_mode': 'Global', 'ip_cidr': lanCidrs, 'outbound': 'direct'},
       {'clash_mode': 'Global', 'outbound': 'select'},
 
       // ---- 智能模式（Rule）----
       // 用户自定义直连名单（最高优先级）
       ..._bypassRules(bypassDomains),
       // 回环 + 局域网直连
-      {
-        'clash_mode': 'Rule',
-        'ip_cidr': lanCidrs,
-        'outbound': 'direct',
-      },
+      {'clash_mode': 'Rule', 'ip_cidr': lanCidrs, 'outbound': 'direct'},
       // 「必须走代理」名单：排在规则集之前，盖掉被污染 IP / 被误收录的 CDN
       if (proxyDomains.isNotEmpty)
         {
@@ -253,10 +249,7 @@ class SingBoxConfigBuilder {
       '_clashApiPort': ports.clashApiPort,
       '_clashApiSecret': secret,
 
-      'log': {
-        'level': _logLevel(logLevel),
-        'timestamp': true,
-      },
+      'log': {'level': _logLevel(logLevel), 'timestamp': true},
 
       'dns': {
         'servers': servers,
@@ -277,12 +270,13 @@ class SingBoxConfigBuilder {
             'listen_port': ports.localPort,
           },
         // TUN 虚拟网卡
-        if (isTun) _tunInbound(
-          stack: stack,
-          autoRoute: tunAutoRoute,
-          bypassLan: bypassLan,
-          fdInjected: tunFdInjected,
-        ),
+        if (isTun)
+          _tunInbound(
+            stack: stack,
+            autoRoute: tunAutoRoute,
+            bypassLan: bypassLan,
+            fdInjected: tunFdInjected,
+          ),
       ],
 
       'outbounds': outbounds,
@@ -372,7 +366,9 @@ class SingBoxConfigBuilder {
       type = s.startsWith('h3://') ? 'h3' : 'https';
       final rest = spec.split('://').last;
       final host = rest.split('/').first;
-      final path = rest.contains('/') ? '/${rest.split('/').skip(1).join('/')}' : '';
+      final path = rest.contains('/')
+          ? '/${rest.split('/').skip(1).join('/')}'
+          : '';
       return {
         'type': type,
         'tag': tag,
@@ -380,7 +376,8 @@ class SingBoxConfigBuilder {
         if (path.isNotEmpty && path != '/') 'path': path,
         // sing-box 1.12+：server 是域名时必须指定解析器（否则内核 FATAL
         // "missing domain resolver for domain server address"）
-        if (!_isIpLiteral(host.split(':').first)) 'domain_resolver': 'dns-local',
+        if (!_isIpLiteral(host.split(':').first))
+          'domain_resolver': 'dns-local',
       };
     } else if (s.startsWith('quic://')) {
       type = 'quic';
@@ -406,26 +403,31 @@ class SingBoxConfigBuilder {
   }
 
   static String _logLevel(String level) => switch (level.toLowerCase()) {
-        'debug' => 'debug',
-        'info' => 'info',
-        'error' => 'error',
-        'warning' || 'warn' => 'warn',
-        'trace' => 'trace',
-        _ => 'warn',
-      };
+    'debug' => 'debug',
+    'info' => 'info',
+    'error' => 'error',
+    'warning' || 'warn' => 'warn',
+    'trace' => 'trace',
+    _ => 'warn',
+  };
 
   /// 节点列表 → sing-box `outbounds`（生产配置与测速内核共用）。
   ///
   /// 返回的 `names` 为通过过滤的 tag 列表（保持原顺序）；`outbounds` 已按 tag
   /// 去重。不支持/无法映射的协议节点会被跳过（计数见 [skippedTypes]）。
-  static ({List<Map<String, dynamic>> outbounds, List<String> names,
-      List<Map<String, dynamic>> endpoints}) buildOutbounds(
+  static ({
+    List<Map<String, dynamic>> outbounds,
+    List<String> names,
+    List<Map<String, dynamic>> endpoints,
+  })
+  buildOutbounds(
     List<ProxyNode> nodes, {
     bool udpSkipCertVerify = true,
     Set<String>? skippedTypes,
   }) {
-    final validNodes =
-        nodes.where((n) => n.server.isNotEmpty && n.port > 0).toList();
+    final validNodes = nodes
+        .where((n) => n.server.isNotEmpty && n.port > 0)
+        .toList();
     final seen = <String>{};
     final outbounds = <Map<String, dynamic>>[];
     final endpoints = <Map<String, dynamic>>[];
@@ -473,7 +475,8 @@ class SingBoxConfigBuilder {
       'wireguard' => 'wireguard',
       _ => n.type,
     };
-    if (_unsupportedTypes.contains(n.type) || _unsupportedTypes.contains(type)) {
+    if (_unsupportedTypes.contains(n.type) ||
+        _unsupportedTypes.contains(type)) {
       return null;
     }
 
@@ -516,7 +519,8 @@ class SingBoxConfigBuilder {
         final flow = n.flow ?? raw['flow']?.toString();
         if (flow != null && flow.isNotEmpty) base['flow'] = flow;
         final ro = raw['reality-opts'];
-        final hasTls = n.tls == true || ro is Map || (sni != null && sni.isNotEmpty);
+        final hasTls =
+            n.tls == true || ro is Map || (sni != null && sni.isNotEmpty);
         if (hasTls) base['tls'] = tls(withReality: ro is Map);
         _applyTransport(base, n);
       case 'vmess':
@@ -550,12 +554,21 @@ class SingBoxConfigBuilder {
         base['method'] = n.cipher ?? raw['cipher']?.toString() ?? 'aes-128-cfb';
         base['password'] = n.password ?? raw['password']?.toString() ?? '';
         base['obfs'] = raw['obfs']?.toString() ?? 'plain';
-        base['obfs_param'] = raw['obfs-param']?.toString() ?? raw['obfs_param']?.toString() ?? '';
+        base['obfs_param'] =
+            raw['obfs-param']?.toString() ??
+            raw['obfs_param']?.toString() ??
+            '';
         base['protocol'] = raw['protocol']?.toString() ?? 'origin';
         base['protocol_param'] =
-            raw['protocol-param']?.toString() ?? raw['protocol_param']?.toString() ?? '';
+            raw['protocol-param']?.toString() ??
+            raw['protocol_param']?.toString() ??
+            '';
       case 'hysteria2':
-        base['password'] = n.password ?? raw['password']?.toString() ?? raw['auth']?.toString() ?? '';
+        base['password'] =
+            n.password ??
+            raw['password']?.toString() ??
+            raw['auth']?.toString() ??
+            '';
         final t = tls();
         // 这些协议的证书普遍是伪装 SNI，强制校验必然握手失败 —— 与旧版
         // 版同一策略：UDP+TLS 协议默认放宽（设置可关）
@@ -578,8 +591,12 @@ class SingBoxConfigBuilder {
         base['uuid'] = n.uuid ?? raw['uuid']?.toString() ?? '';
         base['password'] = n.password ?? raw['password']?.toString() ?? '';
         base['congestion_control'] =
-            raw['congestion-controller']?.toString() ?? raw['congestion_control']?.toString() ?? 'cubic';
-        final relay = raw['udp-relay-mode']?.toString() ?? raw['udp_relay_mode']?.toString();
+            raw['congestion-controller']?.toString() ??
+            raw['congestion_control']?.toString() ??
+            'cubic';
+        final relay =
+            raw['udp-relay-mode']?.toString() ??
+            raw['udp_relay_mode']?.toString();
         if (relay != null && relay.isNotEmpty) base['udp_relay_mode'] = relay;
         final t = tls();
         if (udpSkipCertVerify && _udpTlsTypes.contains(n.type)) {
@@ -611,10 +628,12 @@ class SingBoxConfigBuilder {
         // 写成普通 outbound 会 FATAL（unknown field "server"），整份配置作废。
         base.remove('server');
         base.remove('server_port');
-        final priv = raw['private-key']?.toString() ??
+        final priv =
+            raw['private-key']?.toString() ??
             raw['private_key']?.toString() ??
             '';
-        final peerKey = raw['public-key']?.toString() ??
+        final peerKey =
+            raw['public-key']?.toString() ??
             raw['public_key']?.toString() ??
             '';
         // 缺私钥/对端公钥的节点无法工作，直接跳过（避免生成无效 endpoint）
@@ -628,16 +647,58 @@ class SingBoxConfigBuilder {
             if ((raw['pre-shared-key']?.toString() ?? '').isNotEmpty)
               'pre_shared_key': raw['pre-shared-key']?.toString(),
             'allowed_ips': ['0.0.0.0/0', '::/0'],
-          }
+          },
         ];
         // 订阅解析器把本地地址放在 raw['ip']（wireguard:// 的 ip= 参数）
         final addr = _strList(
-            raw['local-address'] ?? raw['local_address'] ?? raw['address'] ?? raw['ip']);
+          raw['local-address'] ??
+              raw['local_address'] ??
+              raw['address'] ??
+              raw['ip'],
+        );
         base['address'] = addr.isEmpty ? ['172.16.0.2/32'] : addr;
       default:
         return null;
     }
+    // sing-box 的 multiplex 是出站级字段，只有 TCP 系出站能承载。
+    // yamux/smux 的流复用在节点侧协商，必须和节点配置一起生成，否则
+    // 普通 Trojan/VLESS 会被服务端按裸连接拒绝（例如神灯 MagicLamp）。
+    if (const {'vless', 'vmess', 'trojan', 'shadowsocks'}.contains(type)) {
+      _applyMultiplex(base, n);
+    }
     return base;
+  }
+
+  /// 把 Clash `smux:` 或 sing-box `multiplex:` 归一成 sing-box outbound 的
+  /// `multiplex` 字段。
+  ///
+  /// 支持的输入（兼容机场常见写法）：
+  ///   smux: {enable: true, protocol: yamux, padding: true}
+  ///   multiplex: {enabled: true, protocol: yamux, padding: true}
+  /// 协议限定为 sing-box 认可的 smux / yamux / h2mux；未知值不写入，避免内核
+  /// 因一个字段 FATAL 导致整份配置不可用。
+  static void _applyMultiplex(Map<String, dynamic> base, ProxyNode n) {
+    final rawMux = n.raw['smux'] ?? n.raw['multiplex'];
+    if (rawMux is! Map) return;
+    final mux = Map<String, dynamic>.from(rawMux);
+    final enabled = mux['enabled'] == true || mux['enable'] == true;
+    if (!enabled) return;
+    final protocol = mux['protocol']?.toString();
+    final maxConnections = mux['max_connections'] ?? mux['max-connections'];
+    final minStreams = mux['min_streams'] ?? mux['min-streams'];
+    final out = <String, dynamic>{'enabled': true};
+    if (protocol != null &&
+        const {'smux', 'yamux', 'h2mux'}.contains(protocol)) {
+      out['protocol'] = protocol;
+    }
+    if (maxConnections is num && maxConnections > 0) {
+      out['max_connections'] = maxConnections.toInt();
+    }
+    if (minStreams is num && minStreams > 0) {
+      out['min_streams'] = minStreams.toInt();
+    }
+    if (mux['padding'] == true) out['padding'] = true;
+    base['multiplex'] = out;
   }
 
   /// Clash 传输层（ws/grpc/http）→ sing-box transport
@@ -647,7 +708,8 @@ class SingBoxConfigBuilder {
     switch (network) {
       case 'ws':
         final wsOpts = raw['ws-opts'];
-        final path = n.wsPath ??
+        final path =
+            n.wsPath ??
             (wsOpts is Map ? wsOpts['path']?.toString() : null) ??
             '/';
         final headers = <String, String>{};
@@ -659,8 +721,9 @@ class SingBoxConfigBuilder {
           headers['Host'] = n.host!;
         }
         final maxEarly = wsOpts is Map ? wsOpts['max-early-data'] : null;
-        final earlyHeader =
-            wsOpts is Map ? wsOpts['early-data-header-name'] : null;
+        final earlyHeader = wsOpts is Map
+            ? wsOpts['early-data-header-name']
+            : null;
         base['transport'] = {
           'type': 'ws',
           'path': path,
@@ -672,7 +735,8 @@ class SingBoxConfigBuilder {
         };
       case 'grpc':
         final gOpts = raw['grpc-opts'];
-        final svc = (gOpts is Map ? gOpts['grpc-service-name']?.toString() : null) ??
+        final svc =
+            (gOpts is Map ? gOpts['grpc-service-name']?.toString() : null) ??
             n.wsPath ??
             '';
         base['transport'] = {
@@ -756,8 +820,9 @@ class SingBoxConfigBuilder {
     Set<String>? onlyTags,
   }) {
     final secret = clashApiSecret ?? generateSecret();
-    final pool =
-        onlyTags == null ? nodes : nodes.where((n) => onlyTags.contains(n.tag)).toList();
+    final pool = onlyTags == null
+        ? nodes
+        : nodes.where((n) => onlyTags.contains(n.tag)).toList();
     final built = buildOutbounds(pool, udpSkipCertVerify: udpSkipCertVerify);
     final nsList = dnsNameservers.isNotEmpty ? dnsNameservers : <String>[dns];
     final servers = <Map<String, dynamic>>[];
@@ -817,7 +882,9 @@ class SingBoxConfigBuilder {
 
   /// 端口健壮化：越界回退默认值；两端口冲突时让 API 端口让位。
   static ({int localPort, int clashApiPort}) _sanitizePorts(
-      int localPort, int clashApiPort) {
+    int localPort,
+    int clashApiPort,
+  ) {
     int fix(int v, int fallback) => (v >= 1024 && v <= 65535) ? v : fallback;
     final lp = fix(localPort, 2080);
     var ap = fix(clashApiPort, 9090);
@@ -942,7 +1009,8 @@ class SingBoxConfigBuilder {
   /// configuration is invalid: The configuration is too large (612450 bytes)）。
   static String encode(Map<String, dynamic> cfg) {
     final filtered = Map<String, dynamic>.fromEntries(
-        cfg.entries.where((e) => !e.key.startsWith('_')));
+      cfg.entries.where((e) => !e.key.startsWith('_')),
+    );
     return jsonEncode(filtered);
   }
 }

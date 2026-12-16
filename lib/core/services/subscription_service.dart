@@ -246,10 +246,11 @@ class SubscriptionService {
   /// 否则用户会点到 server=baidu.com 的占位条目，连接必然失败。
   /// 正常载荷（reason == null）原样返回，不改变既有行为。
   static List<ProxyNode> connectableNodes(
-          List<ProxyNode> nodes, String? rejectionReason) =>
-      rejectionReason == null
-          ? nodes
-          : nodes.where((n) => !isMessageNode(n)).toList();
+    List<ProxyNode> nodes,
+    String? rejectionReason,
+  ) => rejectionReason == null
+      ? nodes
+      : nodes.where((n) => !isMessageNode(n)).toList();
 
   @visibleForTesting
   set deviceRejected(bool v) => _deviceRejected = v;
@@ -270,6 +271,14 @@ class SubscriptionService {
     final t = raw.trim();
     if (t.isEmpty) return false; // 空正文单独按「空订阅」处理，不算异常
     final lower = t.toLowerCase();
+    // ⓪ sing-box JSON 配置（outbounds 数组）——支持直接导入本地/远端
+    // sing-box 配置，保留 multiplex(yamux/smux) 等 Clash 链接无法表达的字段。
+    if (t.startsWith('{')) {
+      try {
+        final doc = jsonDecode(t);
+        if (doc is Map && doc['outbounds'] is List) return true;
+      } catch (_) {}
+    }
     // ① Clash 形态：必须是**行首的段名**（HTML/注释里出现的同名文字不算）
     if (RegExp(r'^\s*proxies\s*:', multiLine: true).hasMatch(t) ||
         RegExp(r'^\s*proxy-providers\s*:', multiLine: true).hasMatch(t) ||
@@ -280,11 +289,12 @@ class SubscriptionService {
     if (_linkLineRe.hasMatch(t)) return true;
     // ③ base64 订阅：解出来必须含节点链接或 proxies: 段才算
     final compact = t.replaceAll(RegExp(r'\s'), '');
-    if (compact.length > 24 &&
-        RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(compact)) {
+    if (compact.length > 24 && RegExp(r'^[A-Za-z0-9+/=]+$').hasMatch(compact)) {
       try {
-        final dec = utf8.decode(base64.decode(base64.normalize(compact)),
-            allowMalformed: true);
+        final dec = utf8.decode(
+          base64.decode(base64.normalize(compact)),
+          allowMalformed: true,
+        );
         return _linkLineRe.hasMatch(dec) || dec.contains('proxies:');
       } catch (_) {}
     }
@@ -378,7 +388,8 @@ class SubscriptionService {
       // 被后端拒绝 / 账号受限时**不吃节点缓存**：这类状态最需要"后台一改就跟着变"
       // （例如上限从 1 改成 500 后要立刻能重新拉到真实节点），
       // 30 分钟缓存会让用户以为"永远恢复不了"。
-      final deviceLimited = _deviceRejected ||
+      final deviceLimited =
+          _deviceRejected ||
           (info.deviceLimit > 0 && info.currentDevices >= info.deviceLimit);
       if (!force &&
           !deviceLimited &&
@@ -420,13 +431,15 @@ class SubscriptionService {
   static bool isKickedMessage(String msg) =>
       _isServerSentence(msg) &&
       (msg.contains('已被移除') ||
-       msg.contains('踢下线') ||
-       msg.toLowerCase().contains('removed') ||
-       msg.toLowerCase().contains('kicked'));
+          msg.contains('踢下线') ||
+          msg.toLowerCase().contains('removed') ||
+          msg.toLowerCase().contains('kicked'));
 
   /// 拉取订阅原文 → 后台解析 → 校验 epoch/请求序号后覆盖内存与磁盘缓存
   Future<List<ProxyNode>> _pullAndCache(
-      SubscriptionInfo info, int epoch) async {
+    SubscriptionInfo info,
+    int epoch,
+  ) async {
     // 请求序号：同一账号下可能并发拉取（手动刷新 + 定时刷新 + 回前台 + 购买后
     // 刷新）。没有序号时「谁最后返回谁说了算」——一个在准入状态变化前发出的旧
     // 请求，可能在「到期/禁用后已返回占位节点」的新请求之后落地，把老配置写回去，
@@ -436,7 +449,8 @@ class SubscriptionService {
     // 顺序 = 上次成功的地址 → 主地址 → 备用地址（后端 subscribe_urls 下发）；
     // 全部失败才回退本地缓存；实际使用的地址会写进磁盘缓存，下次优先使用。
     final cachedLatest = await SubscriptionCache.instance.readLatest();
-    final preferred = (cachedLatest != null &&
+    final preferred =
+        (cachedLatest != null &&
             SubscribeUrlFailover.tokenOf(cachedLatest.subscribeUrl) ==
                 SubscribeUrlFailover.tokenOf(info.subscribeUrl))
         ? cachedLatest.subscribeUrl
@@ -468,9 +482,11 @@ class SubscriptionService {
       );
       raw = fetched.raw;
       usedSubscribeUrl = fetched.url;
-      AppLog.log('LINE',
-          '订阅拉取成功：${Uri.tryParse(usedSubscribeUrl)?.host ?? usedSubscribeUrl}'
-          '（${raw.length} 字节）');
+      AppLog.log(
+        'LINE',
+        '订阅拉取成功：${Uri.tryParse(usedSubscribeUrl)?.host ?? usedSubscribeUrl}'
+            '（${raw.length} 字节）',
+      );
     } catch (e) {
       // 所有地址都失败 → 回退本地缓存（同一份订阅即可，域名不同也算）
       //
@@ -480,7 +496,8 @@ class SubscriptionService {
       // 用户实测（账号 henry11）：能访问 API 域名，但拉节点的订阅域名在其网络
       // 不可达 → 全部地址失败 → 静默回退到旧的拒绝载荷 → 一直显示超限，
       // 而服务端根本收不到任何拉取请求（日志里 0 次）。
-      final cachedIsRejection = cachedLatest != null &&
+      final cachedIsRejection =
+          cachedLatest != null &&
           rejectionReasonFromRaw(cachedLatest.raw) != null;
       if (cachedLatest == null ||
           cachedIsRejection ||
@@ -543,8 +560,10 @@ class SubscriptionService {
       // 订阅域名不可达，回退分支就会把它当成可用内容（见上面的 cachedIsRejection
       // 判定）。内存里保留（本次会话展示原因），磁盘不落。
       if (rejectionReasonFromRaw(raw) == null) {
-        await SubscriptionCache.instance
-            .write(subscribeUrl: usedSubscribeUrl, raw: raw);
+        await SubscriptionCache.instance.write(
+          subscribeUrl: usedSubscribeUrl,
+          raw: raw,
+        );
       }
       return real;
     }
@@ -558,8 +577,10 @@ class SubscriptionService {
     // 杜绝删完又被异步写回旧数据的竞态。
     // 这里存**实际取到内容的那个地址**（可能是轮换后的备用域名）：下次拉取
     // 会优先用它，避免每次都先撞一遍打不开的主域名。
-    await SubscriptionCache.instance
-        .write(subscribeUrl: usedSubscribeUrl, raw: raw);
+    await SubscriptionCache.instance.write(
+      subscribeUrl: usedSubscribeUrl,
+      raw: raw,
+    );
     _lastIssue = null;
     return nodes;
   }
@@ -591,8 +612,10 @@ class SubscriptionService {
   /// 失败 → 进入冷却（10 分钟内降级为兜底项，避免每次刷新都白等一次超时）。
   static Future<String> _fetchSubscribeUrl(String url) async {
     try {
-      final raw =
-          await ApiClient.instance.fetchText(url, ua: await _subscriptionUa());
+      final raw = await ApiClient.instance.fetchText(
+        url,
+        ua: await _subscriptionUa(),
+      );
       ServerPool.instance.noteDomainSuccess(url);
       // ② 若"用户选的线路"没用上（自动兜底到别的域名），置位一次性提示
       ServerPool.instance.noteEffectiveLine(url);
@@ -634,8 +657,10 @@ class SubscriptionService {
   /// 本方法是"只取一个地址、不做轮换"的变体，供分享/导出与测试使用。
   Future<String> fetchRawWithCacheFallback(String subscribeUrl) async {
     try {
-      return await ApiClient.instance
-          .fetchText(subscribeUrl, ua: await _subscriptionUa());
+      return await ApiClient.instance.fetchText(
+        subscribeUrl,
+        ua: await _subscriptionUa(),
+      );
     } catch (e) {
       final cached = await SubscriptionCache.instance.readLatest();
       if (cached == null ||
@@ -702,9 +727,22 @@ class SubscriptionService {
     }
   }
 
-  /// 解析 Clash YAML 中的 proxies
+  /// 解析 Clash YAML / sing-box JSON 中的节点。
+  ///
+  /// sing-box JSON 形态（`{"outbounds":[...]}`）保留 Clash 链接无法表达的
+  /// `multiplex`（yamux/smux）等字段；解析后仍统一成 Clash map 再进
+  /// [ProxyNode]，由 [SingBoxConfigBuilder] 重新生成标准 sing-box 配置。
   static List<ProxyNode> parseClashYaml(String raw) {
     if (raw.trim().isEmpty) return [];
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        final j = jsonDecode(trimmed);
+        if (j is Map && j['outbounds'] is List) {
+          return _nodesFromSingBoxMap(j);
+        }
+      } catch (_) {}
+    }
     dynamic doc;
     try {
       doc = loadYaml(raw);
@@ -744,6 +782,171 @@ class SubscriptionService {
         .toList();
   }
 
+  static List<ProxyNode> _nodesFromSingBoxMap(Map<dynamic, dynamic> doc) {
+    final outbounds = doc['outbounds'];
+    if (outbounds is! List) return [];
+    final nodes = <ProxyNode>[];
+    for (final raw in outbounds.whereType<Map>()) {
+      final clash = _singBoxOutboundToClash(Map<String, dynamic>.from(raw));
+      if (clash == null) continue;
+      final n = ProxyNode.fromClashMap(clash);
+      if (n.server.isNotEmpty && n.port > 0 && !_isPanelPseudoNode(n)) {
+        nodes.add(n);
+      }
+    }
+    return nodes;
+  }
+
+  /// sing-box outbound → MBox 内部的 Clash 风格 map。
+  ///
+  /// 只转换节点 outbound（selector/direct/block/urltest 等跳过）。保留
+  /// `multiplex` 为 `smux`，供 SingBoxConfigBuilder 重新生成；TLS/传输层字段
+  /// 也保留，避免重新生成时丢失节点属性。
+  static Map<String, dynamic>? _singBoxOutboundToClash(Map<String, dynamic> o) {
+    final type = o['type']?.toString() ?? '';
+    const supported = {
+      'vless',
+      'vmess',
+      'trojan',
+      'shadowsocks',
+      'hysteria2',
+      'tuic',
+      'anytls',
+      'socks',
+      'http',
+    };
+    if (!supported.contains(type)) return null;
+    final server = o['server']?.toString() ?? '';
+    final rawPort = o['server_port'] ?? o['port'];
+    final port = rawPort is num
+        ? rawPort.toInt()
+        : int.tryParse(rawPort?.toString() ?? '') ?? 0;
+    if (server.isEmpty || port <= 0) return null;
+
+    final m = <String, dynamic>{
+      'name': o['tag']?.toString() ?? type,
+      'type': type,
+      'server': server,
+      'port': port,
+    };
+    switch (type) {
+      case 'vless':
+        m['uuid'] = o['uuid']?.toString() ?? '';
+        if ((o['flow']?.toString() ?? '').isNotEmpty) m['flow'] = o['flow'];
+      case 'vmess':
+        m['uuid'] = o['uuid']?.toString() ?? '';
+        m['cipher'] = o['security']?.toString() ?? 'auto';
+        final aid = o['alter_id'] ?? o['alterId'];
+        if (aid is num && aid > 0) m['alterId'] = aid.toInt();
+      case 'trojan':
+        m['password'] = o['password']?.toString() ?? '';
+        m['tls'] = true;
+      case 'shadowsocks':
+        m['cipher'] = o['method']?.toString() ?? 'aes-128-gcm';
+        m['password'] = o['password']?.toString() ?? '';
+        if ((o['plugin']?.toString() ?? '').isNotEmpty) {
+          m['plugin'] = o['plugin'];
+          if (o['plugin_opts'] is String) {
+            m['plugin-opts'] = {'raw': o['plugin_opts']};
+          }
+        }
+      case 'hysteria2':
+        m['password'] = o['password']?.toString() ?? '';
+        final obfs = o['obfs'];
+        if (obfs is Map) {
+          m['obfs'] = obfs['type']?.toString();
+          m['obfs-password'] = obfs['password']?.toString() ?? '';
+        }
+      case 'tuic':
+        m['uuid'] = o['uuid']?.toString() ?? '';
+        m['password'] = o['password']?.toString() ?? '';
+        m['congestion-controller'] =
+            o['congestion_control']?.toString() ?? 'cubic';
+        if ((o['udp_relay_mode']?.toString() ?? '').isNotEmpty) {
+          m['udp-relay-mode'] = o['udp_relay_mode'];
+        }
+      case 'anytls':
+        m['password'] = o['password']?.toString() ?? '';
+      case 'socks':
+        m['username'] = o['username']?.toString() ?? '';
+        m['password'] = o['password']?.toString() ?? '';
+      case 'http':
+        m['username'] = o['username']?.toString() ?? '';
+        m['password'] = o['password']?.toString() ?? '';
+    }
+
+    final tls = o['tls'];
+    if (tls is Map) {
+      if (tls['enabled'] != false) m['tls'] = true;
+      final sni = tls['server_name']?.toString() ?? '';
+      if (sni.isNotEmpty) {
+        m['sni'] = sni;
+        m['servername'] = sni;
+      }
+      if (tls['insecure'] == true) m['skip-cert-verify'] = true;
+      if (tls['alpn'] is List) {
+        m['alpn'] = [for (final a in tls['alpn'] as List) a.toString()];
+      }
+      final utls = tls['utls'];
+      if (utls is Map && (utls['fingerprint']?.toString() ?? '').isNotEmpty) {
+        m['client-fingerprint'] = utls['fingerprint'];
+      }
+      final reality = tls['reality'];
+      if (reality is Map) {
+        m['reality-opts'] = {
+          'public-key': reality['public_key']?.toString() ?? '',
+          'short-id': reality['short_id']?.toString() ?? '',
+        };
+      }
+    }
+
+    final transport = o['transport'];
+    if (transport is Map) {
+      final tt = transport['type']?.toString() ?? '';
+      if (tt == 'ws') {
+        m['network'] = 'ws';
+        final ws = <String, dynamic>{};
+        if (transport['path'] != null) ws['path'] = transport['path'];
+        if (transport['headers'] is Map) {
+          ws['headers'] = {
+            for (final e in (transport['headers'] as Map).entries)
+              e.key.toString(): e.value.toString(),
+          };
+        }
+        m['ws-opts'] = ws;
+      } else if (tt == 'grpc') {
+        m['network'] = 'grpc';
+        m['grpc-opts'] = {
+          'grpc-service-name': transport['service_name']?.toString() ?? '',
+        };
+      } else if (tt == 'http') {
+        m['network'] = 'http';
+        final httpOpts = <String, dynamic>{};
+        if (transport['host'] is List) {
+          httpOpts['headers'] = {
+            'Host': [for (final h in transport['host'] as List) h.toString()],
+          };
+        }
+        if (transport['path'] != null) httpOpts['path'] = transport['path'];
+        m['http-opts'] = httpOpts;
+      }
+    }
+
+    final multiplex = o['multiplex'];
+    if (multiplex is Map && multiplex['enabled'] == true) {
+      m['smux'] = {
+        'enable': true,
+        if (multiplex['protocol'] != null) 'protocol': multiplex['protocol'],
+        if (multiplex['max_connections'] is num)
+          'max-connections': multiplex['max_connections'],
+        if (multiplex['min_streams'] is num)
+          'min-streams': multiplex['min_streams'],
+        if (multiplex['padding'] == true) 'padding': true,
+      };
+    }
+    return m;
+  }
+
   /// 兼容 base64 / 明文链接列表：vmess / vless / trojan / ss / socks5 /
   /// hysteria2（含 `hy2://` 简写）/ tuic / anytls 等，统一转成内核认识的
   /// Clash map。
@@ -767,7 +970,8 @@ class SubscriptionService {
     if (s.startsWith('trojan://')) return _parseTrojan(s);
     if (s.startsWith('ss://')) return _parseSs(s);
     if (s.startsWith('ssr://')) return _parseSsr(s);
-    if (s.startsWith('socks://') || s.startsWith('socks5://')) return _parseSocks(s);
+    if (s.startsWith('socks://') || s.startsWith('socks5://'))
+      return _parseSocks(s);
     // `hy2://` 是 sing-box / v2rayN 生态通用的 hysteria2 简写，参数与
     // hysteria2:// 完全一致。旧实现只认长写法 → 整份订阅里所有 hy2 节点被
     // 静默丢弃（本次 zefly 订阅 69 节点中 17 个 hy2 全丢）。
@@ -825,7 +1029,7 @@ class SubscriptionService {
 
   /// 解析 `scheme://cred@host:port?query#tag`（不含 ss/socks 的 base64 userinfo 特例）
   static ({String cred, String host, int port, Map<String, String> q})?
-      _parseUserinfoUri(String scheme, String uri) {
+  _parseUserinfoUri(String scheme, String uri) {
     // 按 URI 自己声明的协议长度切前缀，**不能**按传入的 scheme 长度切：
     // `hy2://` 与 `hysteria2://` 指向同一个解析器，用后者长度(12)去切前者的
     // 链接(6)会多切 6 个字符 —— UUID 密码被静默截成半截，节点永远连不上。
@@ -841,7 +1045,9 @@ class SubscriptionService {
     final hostPort = qm >= 0 ? rest.substring(0, qm) : rest;
     final hp = _hostPort(hostPort);
     if (hp == null) return null;
-    final q = qm >= 0 ? _queryParams(rest.substring(qm + 1)) : <String, String>{};
+    final q = qm >= 0
+        ? _queryParams(rest.substring(qm + 1))
+        : <String, String>{};
     return (cred: cred, host: hp.$1, port: hp.$2, q: q);
   }
 
@@ -875,7 +1081,8 @@ class SubscriptionService {
         if (m['alpn']?.toString().isNotEmpty == true) {
           raw['alpn'] = m['alpn']!.toString().split(',');
         }
-        if (m['fp']?.toString().isNotEmpty == true) raw['client-fingerprint'] = m['fp'];
+        if (m['fp']?.toString().isNotEmpty == true)
+          raw['client-fingerprint'] = m['fp'];
       }
       if (net != 'tcp') raw['network'] = net;
       if (net == 'ws') {
@@ -949,7 +1156,8 @@ class SubscriptionService {
       final wsOpts = <String, dynamic>{
         if ((p.q['path'] ?? '').isNotEmpty) 'path': p.q['path'],
       };
-      if ((p.q['host'] ?? '').isNotEmpty) wsOpts['headers'] = {'Host': p.q['host']};
+      if ((p.q['host'] ?? '').isNotEmpty)
+        wsOpts['headers'] = {'Host': p.q['host']};
       if (wsOpts.isNotEmpty) raw['ws-opts'] = wsOpts;
     } else if (net == 'grpc') {
       raw['grpc-opts'] = {'grpc-service-name': p.q['serviceName'] ?? ''};
@@ -998,7 +1206,8 @@ class SubscriptionService {
       final wsOpts = <String, dynamic>{
         if ((p.q['path'] ?? '').isNotEmpty) 'path': p.q['path'],
       };
-      if ((p.q['host'] ?? '').isNotEmpty) wsOpts['headers'] = {'Host': p.q['host']};
+      if ((p.q['host'] ?? '').isNotEmpty)
+        wsOpts['headers'] = {'Host': p.q['host']};
       if (wsOpts.isNotEmpty) raw['ws-opts'] = wsOpts;
     } else if (net == 'grpc') {
       raw['grpc-opts'] = {'grpc-service-name': p.q['serviceName'] ?? ''};
@@ -1025,7 +1234,9 @@ class SubscriptionService {
     try {
       final withoutScheme = uri.substring('ss://'.length);
       final hash = withoutScheme.indexOf('#');
-      final tag = hash >= 0 ? _safeDecode(withoutScheme.substring(hash + 1)) : 'ss';
+      final tag = hash >= 0
+          ? _safeDecode(withoutScheme.substring(hash + 1))
+          : 'ss';
       var body = hash >= 0 ? withoutScheme.substring(0, hash) : withoutScheme;
       // legacy：整串 base64，无明文 @ → 先整体解出 method:password@host:port
       if (!body.contains('@')) {
@@ -1071,7 +1282,9 @@ class SubscriptionService {
       final scheme = uri.startsWith('socks5://') ? 'socks5://' : 'socks://';
       final without = uri.substring(scheme.length);
       final hash = without.indexOf('#');
-      final tag = hash >= 0 ? _safeDecode(without.substring(hash + 1)) : 'socks5';
+      final tag = hash >= 0
+          ? _safeDecode(without.substring(hash + 1))
+          : 'socks5';
       final body = hash >= 0 ? without.substring(0, hash) : without;
       final at = body.indexOf('@');
       String? username;
@@ -1162,8 +1375,10 @@ class SubscriptionService {
       'password': password,
       if ((p.q['sni'] ?? '').isNotEmpty) 'sni': p.q['sni'],
       if ((p.q['alpn'] ?? '').isNotEmpty) 'alpn': p.q['alpn']!.split(','),
-      if ((p.q['congestion_control'] ?? p.q['congestion-controller'] ?? '').isNotEmpty)
-        'congestion-controller': p.q['congestion_control'] ?? p.q['congestion-controller'],
+      if ((p.q['congestion_control'] ?? p.q['congestion-controller'] ?? '')
+          .isNotEmpty)
+        'congestion-controller':
+            p.q['congestion_control'] ?? p.q['congestion-controller'],
       if (p.q['insecure'] == '1' || p.q['allowInsecure'] == '1')
         'skip-cert-verify': true,
     };
@@ -1228,7 +1443,9 @@ class SubscriptionService {
         final v = i >= 0 ? kv.substring(i + 1) : '';
         params[k] = _b64UrlDecode(v);
       }
-      final tag = params['remarks']?.isNotEmpty == true ? params['remarks']! : 'ssr';
+      final tag = params['remarks']?.isNotEmpty == true
+          ? params['remarks']!
+          : 'ssr';
       final raw = <String, dynamic>{
         'name': tag,
         'type': 'ssr',
@@ -1238,7 +1455,8 @@ class SubscriptionService {
         'password': password,
         'protocol': protocol,
         'obfs': obfs,
-        if (params['obfsparam']?.isNotEmpty == true) 'obfs-param': params['obfsparam'],
+        if (params['obfsparam']?.isNotEmpty == true)
+          'obfs-param': params['obfsparam'],
         if (params['protoparam']?.isNotEmpty == true)
           'protocol-param': params['protoparam'],
       };
@@ -1262,13 +1480,17 @@ class SubscriptionService {
     try {
       final without = uri.substring('hysteria://'.length);
       final hash = without.indexOf('#');
-      final tag = hash >= 0 ? _safeDecode(without.substring(hash + 1)) : 'hysteria';
+      final tag = hash >= 0
+          ? _safeDecode(without.substring(hash + 1))
+          : 'hysteria';
       final body = hash >= 0 ? without.substring(0, hash) : without;
       final qm = body.indexOf('?');
       final hostPort = qm >= 0 ? body.substring(0, qm) : body;
       final hp = _hostPort(hostPort);
       if (hp == null) return null;
-      final q = qm >= 0 ? _queryParams(body.substring(qm + 1)) : <String, String>{};
+      final q = qm >= 0
+          ? _queryParams(body.substring(qm + 1))
+          : <String, String>{};
       final auth = q['auth'] ?? '';
       final sni = q['peer'] ?? q['sni'];
       final raw = <String, dynamic>{
@@ -1278,7 +1500,8 @@ class SubscriptionService {
         'port': hp.$2,
         if (auth.isNotEmpty) 'auth_str': auth,
         if (sni != null && sni.isNotEmpty) 'sni': sni,
-        if ((q['upmbps'] ?? '').isNotEmpty) 'up': int.tryParse(q['upmbps']!) ?? 0,
+        if ((q['upmbps'] ?? '').isNotEmpty)
+          'up': int.tryParse(q['upmbps']!) ?? 0,
         if ((q['downmbps'] ?? '').isNotEmpty)
           'down': int.tryParse(q['downmbps']!) ?? 0,
         if ((q['alpn'] ?? '').isNotEmpty) 'alpn': q['alpn']!.split(','),
@@ -1305,7 +1528,9 @@ class SubscriptionService {
   /// （链接里直接是 base64 的 .conf 内容，解析成 wireguard endpoint）
   static ProxyNode? _parseWireguard(String uri) {
     try {
-      final conf = _b64UrlDecode(uri.substring('wireguard://'.length).split('#').first);
+      final conf = _b64UrlDecode(
+        uri.substring('wireguard://'.length).split('#').first,
+      );
       final tag = _uriTag(uri) ?? 'wireguard';
       final kv = <String, String>{};
       for (final line in conf.split('\n')) {
