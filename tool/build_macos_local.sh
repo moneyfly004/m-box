@@ -22,6 +22,31 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+# 内置 sing-box 内核：CI 是在 flutter build 之后手动 cp 的；本地构建也必须做，
+# 否则 App 能启动但连接时报「未找到 sing-box 内核二进制」。按下面顺序找内核。
+SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.4}"
+case "$(uname -m)" in
+  arm64)  SB_ARCH="darwin-arm64" ;;
+  x86_64) SB_ARCH="darwin-amd64" ;;
+  *) echo "不支持的架构: $(uname -m)" >&2; exit 1 ;;
+esac
+KERNEL="${SINGBOX_KERNEL:-}"
+if [ -z "$KERNEL" ]; then
+  for cand in \
+    "build/singbox-$SB_ARCH/sing-box" \
+    ".core_dl/sing-box-$SINGBOX_VERSION-$SB_ARCH/sing-box" \
+    "build/singbox/sing-box"; do
+    if [ -f "$cand" ]; then KERNEL="$cand"; break; fi
+  done
+fi
+if [ -z "$KERNEL" ] || [ ! -f "$KERNEL" ]; then
+  echo "未找到 sing-box 内核；先运行 bash tool/fetch_singbox.sh $SINGBOX_VERSION（或 SINGBOX_VERSION=$SINGBOX_VERSION bash tool/fetch_kernel_ci.sh $SB_ARCH）" >&2
+  exit 1
+fi
+cp "$KERNEL" "$APP/Contents/MacOS/sing-box"
+chmod +x "$APP/Contents/MacOS/sing-box"
+echo "已内置内核: $KERNEL"
+
 if ! security find-identity -p codesigning 2>/dev/null | grep -q "$IDENT"; then
   echo "未找到签名身份 $IDENT → 保持 Xcode 的 ad-hoc 签名" >&2
   exit 0
