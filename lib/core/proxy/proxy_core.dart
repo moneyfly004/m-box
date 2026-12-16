@@ -384,7 +384,9 @@ class ConnectionController extends ChangeNotifier {
     pinnedTag = null;
     lockedCountry = cc;
     unawaited(_persistCountry(cc, best));
-    await _applyNodeSwitch(best);
+    // 走 switchNode 而非直接 _applyNodeSwitch：神灯线路已连接时需重连才能
+    // 换上新申请到的凭据（热切 selector 不会改内核里的 password）。
+    await switchNode(best, userInitiated: false);
     return true;
   }
 
@@ -1752,15 +1754,33 @@ class ConnectionController extends ChangeNotifier {
   /// 点「自动选择最优」走 [unlockSelection]。
   /// 自动选优/回落调用时传 false，不改动用户的固定与锁定。
   Future<void> switchNode(ProxyNode node, {bool userInitiated = true}) async {
-    // 神灯短 TTL 节点在热切换前也要刷新当前凭据，否则内核切换后仍用旧密码。
-    final fresh = await _refreshDynamicNode(node);
     if (userInitiated) {
-      pinnedTag = fresh.tag;
+      pinnedTag = node.tag;
       lockedCountry = null; // 固定节点是国家锁的更强形式，二者互斥
       // 持久化：跨重启 / 断开重连后恢复（固定节点不跳的前提）
-      unawaited(_persistSelection(fresh));
+      unawaited(_persistSelection(node));
     }
-    await _applyNodeSwitch(fresh);
+    // 神灯短 TTL 线路的凭据是建连时写进内核配置的：只改 selector 热切，
+    // 内核里该出站的 password 仍是建连时的旧值。已连接时切到神灯线路必须
+    // 重连，让 connect() 重新申请该线路并重建配置；未连接时不用预刷新，
+    // connect() 会统一刷新。
+    if (ShendengRefreshService.isShendeng(node) &&
+        status == ConnStatus.connected &&
+        _core.isRunning) {
+      final keepLock = lockedCountry;
+      final keepPin = pinnedTag;
+      AppLog.conn('dynamic node switch → reconnect (${node.tag})');
+      current = node;
+      notifyListeners();
+      await disconnect();
+      // disconnect() 的 _clearState 会清掉国家锁；按切节点前的值恢复。
+      current = node;
+      lockedCountry = keepLock;
+      pinnedTag = keepPin;
+      await connect(runSpeedTest: false);
+      return;
+    }
+    await _applyNodeSwitch(node);
   }
 
   /// 真正落地一次节点切换：内存态 + 内核热切换 + 出口国家重测。
