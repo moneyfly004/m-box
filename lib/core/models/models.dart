@@ -8,6 +8,7 @@ class UserInfo {
   final String email;
   final double balance;
   final bool isAdmin;
+
   /// 账号是否启用（后端 users.is_active；禁用账号 = 被管理员封禁，
   /// 无法使用任何服务。登录接口不返回该字段，默认按启用处理）
   final bool isActive;
@@ -22,13 +23,16 @@ class UserInfo {
   });
 
   factory UserInfo.fromJson(Map<String, dynamic> j) => UserInfo(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        username: j['username']?.toString() ?? '',
-        email: j['email']?.toString() ?? '',
-        balance: double.tryParse(j['balance']?.toString() ?? '') ?? (j['balance'] as num?)?.toDouble() ?? 0,
-        isAdmin: j['is_admin'] == true,
-        isActive: j['is_active'] != false,
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    username: j['username']?.toString() ?? '',
+    email: j['email']?.toString() ?? '',
+    balance:
+        double.tryParse(j['balance']?.toString() ?? '') ??
+        (j['balance'] as num?)?.toDouble() ??
+        0,
+    isAdmin: j['is_admin'] == true,
+    isActive: j['is_active'] != false,
+  );
 }
 
 /// /users/dashboard-info 返回（我的页数据源）
@@ -43,6 +47,7 @@ class DashboardInfo {
   final String expireTime;
   final int remainingDays;
   final bool hasSpecialNodes;
+
   /// 账号是否启用（users.is_active；false = 账号被禁用）
   final bool isActive;
 
@@ -61,18 +66,18 @@ class DashboardInfo {
   });
 
   factory DashboardInfo.fromJson(Map<String, dynamic> j) => DashboardInfo(
-        username: j['username']?.toString() ?? '',
-        email: j['email']?.toString() ?? '',
-        balance: double.tryParse(j['balance']?.toString() ?? '') ?? 0,
-        membership: j['membership']?.toString() ?? '',
-        onlineDevices: (j['online_devices'] as num?)?.toInt() ?? 0,
-        totalDevices: (j['total_devices'] as num?)?.toInt() ?? 0,
-        subscriptionStatus: j['subscription_status']?.toString() ?? '',
-        expireTime: j['expire_time']?.toString() ?? '未设置',
-        remainingDays: (j['remaining_days'] as num?)?.toInt() ?? 0,
-        hasSpecialNodes: j['has_special_nodes'] == true,
-        isActive: j['is_active'] != false,
-      );
+    username: j['username']?.toString() ?? '',
+    email: j['email']?.toString() ?? '',
+    balance: double.tryParse(j['balance']?.toString() ?? '') ?? 0,
+    membership: j['membership']?.toString() ?? '',
+    onlineDevices: (j['online_devices'] as num?)?.toInt() ?? 0,
+    totalDevices: (j['total_devices'] as num?)?.toInt() ?? 0,
+    subscriptionStatus: j['subscription_status']?.toString() ?? '',
+    expireTime: j['expire_time']?.toString() ?? '未设置',
+    remainingDays: (j['remaining_days'] as num?)?.toInt() ?? 0,
+    hasSpecialNodes: j['has_special_nodes'] == true,
+    isActive: j['is_active'] != false,
+  );
 
   /// 订阅是否生效（后端 subscription_status: active / inactive / disabled 等，
   /// 只有 active 视为生效；未设置视为无订阅）
@@ -80,18 +85,18 @@ class DashboardInfo {
 
   /// 序列化（本地磁盘缓存用），字段名与后端 JSON 一致
   Map<String, dynamic> toJson() => {
-        'username': username,
-        'email': email,
-        'balance': balance,
-        'membership': membership,
-        'online_devices': onlineDevices,
-        'total_devices': totalDevices,
-        'subscription_status': subscriptionStatus,
-        'expire_time': expireTime,
-        'remaining_days': remainingDays,
-        'has_special_nodes': hasSpecialNodes,
-        'is_active': isActive,
-      };
+    'username': username,
+    'email': email,
+    'balance': balance,
+    'membership': membership,
+    'online_devices': onlineDevices,
+    'total_devices': totalDevices,
+    'subscription_status': subscriptionStatus,
+    'expire_time': expireTime,
+    'remaining_days': remainingDays,
+    'has_special_nodes': hasSpecialNodes,
+    'is_active': isActive,
+  };
 }
 
 // ============ 订阅 ============
@@ -110,6 +115,7 @@ class SubscriptionInfo {
   final int remainingDays;
   final bool isExpired;
   final String status;
+
   /// 订阅是否启用（后端 subscriptions.is_active；false = 订阅被管理员停用）
   final bool isActive;
 
@@ -135,7 +141,8 @@ class SubscriptionInfo {
       subscribeUrls: rawList is List
           ? [
               for (final u in rawList)
-                if (u != null && u.toString().trim().isNotEmpty) u.toString().trim(),
+                if (u != null && u.toString().trim().isNotEmpty)
+                  u.toString().trim(),
             ]
           : const [],
       expireTime: (et == null || et.isEmpty) ? null : DateTime.tryParse(et),
@@ -180,24 +187,24 @@ class Plan {
   });
 
   factory Plan.fromJson(Map<String, dynamic> j) => Plan(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        name: j['name']?.toString() ?? '',
-        description: j['description']?.toString(),
-        price: (j['price'] as num?)?.toDouble() ?? 0,
-        durationDays: (j['duration_days'] as num?)?.toInt() ?? 0,
-        deviceLimit: (j['device_limit'] as num?)?.toInt() ?? 0,
-        isRecommended: j['is_recommended'] == true,
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    name: j['name']?.toString() ?? '',
+    description: j['description']?.toString(),
+    price: (j['price'] as num?)?.toDouble() ?? 0,
+    durationDays: (j['duration_days'] as num?)?.toInt() ?? 0,
+    deviceLimit: (j['device_limit'] as num?)?.toInt() ?? 0,
+    isRecommended: j['is_recommended'] == true,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'description': description,
-        'price': price,
-        'duration_days': durationDays,
-        'device_limit': deviceLimit,
-        'is_recommended': isRecommended,
-      };
+    'id': id,
+    'name': name,
+    'description': description,
+    'price': price,
+    'duration_days': durationDays,
+    'device_limit': deviceLimit,
+    'is_recommended': isRecommended,
+  };
 }
 
 class PayMethod {
@@ -206,27 +213,32 @@ class PayMethod {
   final String name;
   final int sortOrder;
 
-  PayMethod({required this.id, required this.payType, required this.name, required this.sortOrder});
+  PayMethod({
+    required this.id,
+    required this.payType,
+    required this.name,
+    required this.sortOrder,
+  });
 
   factory PayMethod.fromJson(Map<String, dynamic> j) => PayMethod(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        // 实测后端返回字段为 key（如 alipay / wechat / yipay_alipay / usdt），
-        // 兼容历史 pay_type 字段
-        payType: j['key']?.toString() ?? j['pay_type']?.toString() ?? '',
-        name: j['name']?.toString() ?? j['key']?.toString() ?? '',
-        sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    // 实测后端返回字段为 key（如 alipay / wechat / yipay_alipay / usdt），
+    // 兼容历史 pay_type 字段
+    payType: j['key']?.toString() ?? j['pay_type']?.toString() ?? '',
+    name: j['name']?.toString() ?? j['key']?.toString() ?? '',
+    sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+  );
 
   bool get isAlipay => payType.contains('alipay');
   bool get isWechat => payType.contains('wechat') || payType.contains('wxpay');
   bool get isCrypto => payType.contains('usdt') || payType.contains('crypto');
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'key': payType,
-        'name': name,
-        'sort_order': sortOrder,
-      };
+    'id': id,
+    'key': payType,
+    'name': name,
+    'sort_order': sortOrder,
+  };
 }
 
 class PaymentResult {
@@ -234,13 +246,17 @@ class PaymentResult {
   final String orderNo;
   final String status;
 
-  PaymentResult({required this.qrCode, required this.orderNo, required this.status});
+  PaymentResult({
+    required this.qrCode,
+    required this.orderNo,
+    required this.status,
+  });
 
   factory PaymentResult.fromJson(Map<String, dynamic> j) => PaymentResult(
-        qrCode: j['payment_qr_code']?.toString() ?? j['qrcode']?.toString() ?? '',
-        orderNo: j['order_no']?.toString() ?? j['orderNo']?.toString() ?? '',
-        status: j['status']?.toString() ?? 'pending',
-      );
+    qrCode: j['payment_qr_code']?.toString() ?? j['qrcode']?.toString() ?? '',
+    orderNo: j['order_no']?.toString() ?? j['orderNo']?.toString() ?? '',
+    status: j['status']?.toString() ?? 'pending',
+  );
 }
 
 // ============ 订单 ============
@@ -272,25 +288,35 @@ class OrderItem {
     final packageData = j['package'] is Map ? j['package'] as Map : null;
     return OrderItem(
       id: (orderData['id'] as num?)?.toInt() ?? (j['id'] as num?)?.toInt() ?? 0,
-      orderNo: orderData['order_no']?.toString() ?? j['order_no']?.toString() ?? '',
-      amount: (orderData['amount'] as num?)?.toDouble() ?? (j['amount'] as num?)?.toDouble() ?? 0,
+      orderNo:
+          orderData['order_no']?.toString() ?? j['order_no']?.toString() ?? '',
+      amount:
+          (orderData['amount'] as num?)?.toDouble() ??
+          (j['amount'] as num?)?.toDouble() ??
+          0,
       finalAmount: (orderData['final_amount'] as num?)?.toDouble() ?? 0,
       status: orderData['status']?.toString() ?? j['status']?.toString() ?? '',
       type: orderData['type']?.toString() ?? 'order',
-      packageName: packageData?['name']?.toString() ?? j['package_name']?.toString(),
-      paymentMethodName: j['payment_method_name']?.toString() ?? orderData['payment_method_name']?.toString(),
-      createdAt: j['created_at']?.toString() ?? orderData['created_at']?.toString() ?? '',
+      packageName:
+          packageData?['name']?.toString() ?? j['package_name']?.toString(),
+      paymentMethodName:
+          j['payment_method_name']?.toString() ??
+          orderData['payment_method_name']?.toString(),
+      createdAt:
+          j['created_at']?.toString() ??
+          orderData['created_at']?.toString() ??
+          '',
     );
   }
 
   String get statusLabel => switch (status) {
-        'pending' => '待支付',
-        'paid' => '已支付',
-        'cancelled' => '已取消',
-        'expired' => '已过期',
-        'failed' => '失败',
-        _ => status,
-      };
+    'pending' => '待支付',
+    'paid' => '已支付',
+    'cancelled' => '已取消',
+    'expired' => '已过期',
+    'failed' => '失败',
+    _ => status,
+  };
 }
 
 /// 订单状态查询结果
@@ -310,12 +336,12 @@ class OrderStatus {
   });
 
   factory OrderStatus.fromJson(Map<String, dynamic> j) => OrderStatus(
-        orderNo: j['order_no']?.toString() ?? j['orderNo']?.toString() ?? '',
-        status: j['status']?.toString() ?? 'pending',
-        amount: (j['amount'] as num?)?.toDouble() ?? 0,
-        finalAmount: (j['final_amount'] as num?)?.toDouble() ?? 0,
-        type: j['type']?.toString() ?? 'order',
-      );
+    orderNo: j['order_no']?.toString() ?? j['orderNo']?.toString() ?? '',
+    status: j['status']?.toString() ?? 'pending',
+    amount: (j['amount'] as num?)?.toDouble() ?? 0,
+    finalAmount: (j['final_amount'] as num?)?.toDouble() ?? 0,
+    type: j['type']?.toString() ?? 'order',
+  );
 
   bool get isPaid => status == 'paid';
 }
@@ -328,6 +354,7 @@ class DeviceInfo {
   final String deviceType;
   final String deviceModel;
   final String deviceBrand;
+
   /// 硬件指纹哈希（后端字段 device_hw_fp，来自客户端上报的 X-MF-Device-Fp）。
   /// 用于在设备列表里**精确**认出本机：同型号两台电脑的机型/品牌完全一样，
   /// 只看机型会把别人的机器误标成「本机」。老后端不下发此字段时为空串，
@@ -341,13 +368,16 @@ class DeviceInfo {
   final String softwareVersion;
   final bool isActive;
   final bool isAllowed;
+
   /// 设备是否在线（后端按最近访问时间窗口计算；与 is_active（注册启用）
   /// 区分：is_active 只增不减导致「永久在线」，online 才反映真实活跃状态）
   final bool online;
+
   /// 后端按「设备自己的回拉节奏」算出的三档状态：active / recent / offline。
   /// 比 online 布尔更细（活跃 / 近期用过 / 离线），列表直接显示中文标签。
   final String activityState;
   final String activityStateLabel;
+
   /// 距最近一次拉订阅的秒数（负数/缺省表示未知），用于显示「X 前」
   final int activityAgoSeconds;
   final String lastSeen;
@@ -384,37 +414,39 @@ class DeviceInfo {
   });
 
   factory DeviceInfo.fromJson(Map<String, dynamic> j) => DeviceInfo(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        subscriptionId: (j['subscription_id'] as num?)?.toInt(),
-        // /subscriptions/devices 有 name/ip/type 冗余别名
-        deviceName: j['device_name']?.toString() ?? j['name']?.toString() ?? '',
-        deviceType: j['device_type']?.toString() ?? j['type']?.toString() ?? '',
-        deviceModel: j['device_model']?.toString() ?? '',
-        deviceBrand: j['device_brand']?.toString() ?? '',
-        deviceHwFp: j['device_hw_fp']?.toString() ?? '',
-        ipAddress: j['ip_address']?.toString() ?? j['ip']?.toString() ?? '',
-        location: j['location']?.toString() ?? '',
-        osName: j['os_name']?.toString() ?? '',
-        osVersion: j['os_version']?.toString() ?? '',
-        softwareName: j['software_name']?.toString() ?? '',
-        softwareVersion: j['software_version']?.toString() ?? '',
-        isActive: j['is_active'] == true,
-        isAllowed: j['is_allowed'] == true,
-        // online：后端新字段（按最近访问窗口计算）。老后端缺失时用
-        // is_active 兜底，避免升级过渡期整列表误判离线。
-        online: j['online'] == true ||
-            (j['online'] == null && j['is_active'] == true),
-        activityState: j['activity_state']?.toString() ?? '',
-        activityStateLabel: j['activity_state_label']?.toString() ?? '',
-        activityAgoSeconds: (j['activity_ago_seconds'] as num?)?.toInt() ?? -1,
-        lastSeen: j['last_seen']?.toString() ?? '',
-        lastAccess: j['last_access']?.toString() ?? '',
-        firstSeen: j['first_seen']?.toString() ?? '',
-        accessCount: (j['access_count'] as num?)?.toInt() ?? 0,
-        remark: j['remark']?.toString() ?? '',
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    subscriptionId: (j['subscription_id'] as num?)?.toInt(),
+    // /subscriptions/devices 有 name/ip/type 冗余别名
+    deviceName: j['device_name']?.toString() ?? j['name']?.toString() ?? '',
+    deviceType: j['device_type']?.toString() ?? j['type']?.toString() ?? '',
+    deviceModel: j['device_model']?.toString() ?? '',
+    deviceBrand: j['device_brand']?.toString() ?? '',
+    deviceHwFp: j['device_hw_fp']?.toString() ?? '',
+    ipAddress: j['ip_address']?.toString() ?? j['ip']?.toString() ?? '',
+    location: j['location']?.toString() ?? '',
+    osName: j['os_name']?.toString() ?? '',
+    osVersion: j['os_version']?.toString() ?? '',
+    softwareName: j['software_name']?.toString() ?? '',
+    softwareVersion: j['software_version']?.toString() ?? '',
+    isActive: j['is_active'] == true,
+    isAllowed: j['is_allowed'] == true,
+    // online：后端新字段（按最近访问窗口计算）。老后端缺失时用
+    // is_active 兜底，避免升级过渡期整列表误判离线。
+    online:
+        j['online'] == true || (j['online'] == null && j['is_active'] == true),
+    activityState: j['activity_state']?.toString() ?? '',
+    activityStateLabel: j['activity_state_label']?.toString() ?? '',
+    activityAgoSeconds: (j['activity_ago_seconds'] as num?)?.toInt() ?? -1,
+    lastSeen: j['last_seen']?.toString() ?? '',
+    lastAccess: j['last_access']?.toString() ?? '',
+    firstSeen: j['first_seen']?.toString() ?? '',
+    accessCount: (j['access_count'] as num?)?.toInt() ?? 0,
+    remark: j['remark']?.toString() ?? '',
+  );
 
-  String get displayName => deviceName.isNotEmpty ? deviceName : (osName.isNotEmpty ? osName : '未知设备');
+  String get displayName => deviceName.isNotEmpty
+      ? deviceName
+      : (osName.isNotEmpty ? osName : '未知设备');
 }
 
 /// 设备列表响应里的「是否允许用户删除设备」开关（后台：系统设置 → 用户与注册）。
@@ -467,13 +499,13 @@ class AppNotification {
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        title: j['title']?.toString() ?? '',
-        content: j['content']?.toString() ?? '',
-        type: j['type']?.toString() ?? 'system',
-        isRead: j['is_read'] == true,
-        createdAt: j['created_at']?.toString() ?? '',
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    title: j['title']?.toString() ?? '',
+    content: j['content']?.toString() ?? '',
+    type: j['type']?.toString() ?? 'system',
+    isRead: j['is_read'] == true,
+    createdAt: j['created_at']?.toString() ?? '',
+  );
 }
 
 // ============ 优惠券 ============
@@ -499,19 +531,20 @@ class Coupon {
   });
 
   factory Coupon.fromJson(Map<String, dynamic> j) => Coupon(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        code: j['code']?.toString() ?? '',
-        name: j['name']?.toString() ?? j['code']?.toString() ?? '',
-        discountType: j['discount_type']?.toString() ?? 'percent',
-        discountValue: (j['discount_value'] as num?)?.toDouble() ?? 0,
-        minAmount: (j['min_amount'] as num?)?.toDouble() ?? 0,
-        expireTime: j['expire_time']?.toString(),
-        isActive: j['is_active'] != false,
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    code: j['code']?.toString() ?? '',
+    name: j['name']?.toString() ?? j['code']?.toString() ?? '',
+    discountType: j['discount_type']?.toString() ?? 'percent',
+    discountValue: (j['discount_value'] as num?)?.toDouble() ?? 0,
+    minAmount: (j['min_amount'] as num?)?.toDouble() ?? 0,
+    expireTime: j['expire_time']?.toString(),
+    isActive: j['is_active'] != false,
+  );
 
   /// 计算折后金额
   double applyTo(double amount) {
-    if (discountType == 'fixed') return (amount - discountValue).clamp(0.01, amount);
+    if (discountType == 'fixed')
+      return (amount - discountValue).clamp(0.01, amount);
     return (amount * (1 - discountValue / 100)).clamp(0.01, amount);
   }
 }
@@ -561,25 +594,60 @@ class ProxyNode {
   /// 克隆（含当前测速状态）。测速/列表替换用副本，避免把结果就地写进
   /// 正在被 UI/内核引用的节点对象（断开瞬间在途测速会把整批标离线）。
   ProxyNode clone() => ProxyNode(
-        tag: tag,
-        type: type,
-        server: server,
-        port: port,
-        region: region,
-        countryCode: countryCode,
-        uuid: uuid,
-        cipher: cipher,
-        password: password,
-        tls: tls,
-        sni: sni,
-        network: network,
-        wsPath: wsPath,
-        host: host,
-        flow: flow,
-        raw: Map<String, dynamic>.from(raw),
-        latencyMs: latencyMs,
-        online: online,
-      );
+    tag: tag,
+    type: type,
+    server: server,
+    port: port,
+    region: region,
+    countryCode: countryCode,
+    uuid: uuid,
+    cipher: cipher,
+    password: password,
+    tls: tls,
+    sni: sni,
+    network: network,
+    wsPath: wsPath,
+    host: host,
+    flow: flow,
+    raw: Map<String, dynamic>.from(raw),
+    latencyMs: latencyMs,
+    online: online,
+  );
+
+  /// 刷新节点出口凭据（神灯短 TTL 节点连接前调用）。
+  ///
+  /// 保持 tag/type/TLS/传输参数不变，只替换 server/port/password；raw 同步
+  /// 更新，确保后续配置生成与测速使用同一份新凭据。
+  ProxyNode withEndpoint({
+    required String server,
+    required int port,
+    required String password,
+  }) {
+    final r = Map<String, dynamic>.from(raw);
+    r['Server'] = server;
+    r['Port'] = port;
+    r['Password'] = password;
+    return ProxyNode(
+      tag: tag,
+      type: type,
+      server: server,
+      port: port,
+      region: region,
+      countryCode: countryCode,
+      uuid: uuid,
+      cipher: cipher,
+      password: password,
+      tls: tls,
+      sni: sni,
+      network: network,
+      wsPath: wsPath,
+      host: host,
+      flow: flow,
+      raw: r,
+      latencyMs: latencyMs,
+      online: online,
+    );
+  }
 
   /// 是否 UDP-only 协议（hysteria / hysteria2 / tuic / wireguard）。
   /// 这类协议无 TCP 监听，未连接时的「裸 TCP 测速」必然失败而误判离线；
@@ -736,7 +804,8 @@ class ProxyNode {
     final server = m['server']?.toString() ?? '';
     final port = (m['port'] as num?)?.toInt() ?? 0;
     final region = m['region']?.toString() ?? m['country']?.toString();
-    final countryCode = m['country-code']?.toString() ?? _inferCountry(tag, region);
+    final countryCode =
+        m['country-code']?.toString() ?? _inferCountry(tag, region);
     return ProxyNode(
       tag: tag,
       type: m['type']?.toString() ?? 'vless',
@@ -750,7 +819,9 @@ class ProxyNode {
       tls: m['tls'] == true,
       sni: m['servername']?.toString() ?? m['sni']?.toString(),
       network: m['network']?.toString(),
-      wsPath: m['ws-opts'] is Map ? (m['ws-opts'] as Map)['path']?.toString() : null,
+      wsPath: m['ws-opts'] is Map
+          ? (m['ws-opts'] as Map)['path']?.toString()
+          : null,
       host: m['ws-opts'] is Map && (m['ws-opts'] as Map)['headers'] is Map
           ? ((m['ws-opts'] as Map)['headers'] as Map)['Host']?.toString()
           : null,
@@ -782,9 +853,7 @@ class ProxyNode {
     r')(?:$|[^A-Z])',
   );
 
-  static const _codeMap = {
-    'UK': 'GB',
-  };
+  static const _codeMap = {'UK': 'GB'};
 
   static String _inferCountry(String tag, String? region) {
     final upper = '$tag $region'.toUpperCase();
@@ -1038,6 +1107,18 @@ class ProxyNode {
 ///
 /// 统一口径：**跳过且不给数字**（延迟 -1），而不是给一个假延迟。
 bool isPanelPseudoNode(String tag, String server) {
-  const markers = ['📢', '⏰', '📱', '💬', '🎯', '🚀', '♻️', '🔯', '🔮', '🛑', '🐟'];
+  const markers = [
+    '📢',
+    '⏰',
+    '📱',
+    '💬',
+    '🎯',
+    '🚀',
+    '♻️',
+    '🔯',
+    '🔮',
+    '🛑',
+    '🐟',
+  ];
   return markers.any(tag.contains) || server == 'baidu.com';
 }
