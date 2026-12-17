@@ -1,8 +1,6 @@
 // 神灯短 TTL 线路的切换语义回归：
 // 凭据在建连时写进内核配置，仅靠 Clash API selector 热切不会更新 password。
 // 已连接时应断开重连，让 connect() 重新申请该线路并重建配置。
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mbox/core/models/models.dart';

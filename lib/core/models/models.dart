@@ -543,8 +543,9 @@ class Coupon {
 
   /// 计算折后金额
   double applyTo(double amount) {
-    if (discountType == 'fixed')
+    if (discountType == 'fixed') {
       return (amount - discountValue).clamp(0.01, amount);
+    }
     return (amount * (1 - discountValue / 100)).clamp(0.01, amount);
   }
 }

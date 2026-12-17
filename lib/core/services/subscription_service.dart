@@ -970,8 +970,9 @@ class SubscriptionService {
     if (s.startsWith('trojan://')) return _parseTrojan(s);
     if (s.startsWith('ss://')) return _parseSs(s);
     if (s.startsWith('ssr://')) return _parseSsr(s);
-    if (s.startsWith('socks://') || s.startsWith('socks5://'))
+    if (s.startsWith('socks://') || s.startsWith('socks5://')) {
       return _parseSocks(s);
+    }
     // `hy2://` 是 sing-box / v2rayN 生态通用的 hysteria2 简写，参数与
     // hysteria2:// 完全一致。旧实现只认长写法 → 整份订阅里所有 hy2 节点被
     // 静默丢弃（本次 zefly 订阅 69 节点中 17 个 hy2 全丢）。
@@ -1081,8 +1082,9 @@ class SubscriptionService {
         if (m['alpn']?.toString().isNotEmpty == true) {
           raw['alpn'] = m['alpn']!.toString().split(',');
         }
-        if (m['fp']?.toString().isNotEmpty == true)
+        if (m['fp']?.toString().isNotEmpty == true) {
           raw['client-fingerprint'] = m['fp'];
+        }
       }
       if (net != 'tcp') raw['network'] = net;
       if (net == 'ws') {
@@ -1156,8 +1158,9 @@ class SubscriptionService {
       final wsOpts = <String, dynamic>{
         if ((p.q['path'] ?? '').isNotEmpty) 'path': p.q['path'],
       };
-      if ((p.q['host'] ?? '').isNotEmpty)
+      if ((p.q['host'] ?? '').isNotEmpty) {
         wsOpts['headers'] = {'Host': p.q['host']};
+      }
       if (wsOpts.isNotEmpty) raw['ws-opts'] = wsOpts;
     } else if (net == 'grpc') {
       raw['grpc-opts'] = {'grpc-service-name': p.q['serviceName'] ?? ''};
@@ -1206,8 +1209,9 @@ class SubscriptionService {
       final wsOpts = <String, dynamic>{
         if ((p.q['path'] ?? '').isNotEmpty) 'path': p.q['path'],
       };
-      if ((p.q['host'] ?? '').isNotEmpty)
+      if ((p.q['host'] ?? '').isNotEmpty) {
         wsOpts['headers'] = {'Host': p.q['host']};
+      }
       if (wsOpts.isNotEmpty) raw['ws-opts'] = wsOpts;
     } else if (net == 'grpc') {
       raw['grpc-opts'] = {'grpc-service-name': p.q['serviceName'] ?? ''};

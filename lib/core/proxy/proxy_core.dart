@@ -2066,8 +2066,9 @@ class ConnectionController extends ChangeNotifier {
     _bgTestTimer?.cancel();
     if (intervalMin <= 0 || !autoTest) return;
     _bgTestTimer = Timer.periodic(Duration(minutes: intervalMin), (_) async {
-      if (status != ConnStatus.connected || nodes.isEmpty || !_core.isRunning)
+      if (status != ConnStatus.connected || nodes.isEmpty || !_core.isRunning) {
         return;
+      }
       if (!autoTest) return;
       final epoch = _epoch;
       final tested = await testAllNodes(

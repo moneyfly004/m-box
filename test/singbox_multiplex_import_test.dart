@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mbox/core/models/models.dart';
 import 'package:mbox/core/proxy/singbox_config.dart';
 import 'package:mbox/core/services/subscription_service.dart';
 
