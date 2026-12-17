@@ -23,7 +23,7 @@ env:
 jobs:
   ios:
     name: iOS IPA (测试)
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 25
     permissions:
       contents: write # 需要写 ios-test 这个预发布来放测试包
