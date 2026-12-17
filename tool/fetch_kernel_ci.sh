@@ -88,12 +88,28 @@ case "$ASSET" in
     # 优先 unzip，缺失时回退到 Windows 自带的 PowerShell Expand-Archive。
     if command -v unzip >/dev/null 2>&1; then
       unzip -oq "$TMP/$ASSET" -d "$TMP/x"
-    elif command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    elif command -v cygpath >/dev/null 2>&1; then
       mkdir -p "$TMP/x"
-      powershell.exe -NoProfile -NonInteractive -Command \
-        "Expand-Archive -LiteralPath '$(cygpath -w "$TMP/$ASSET")' -DestinationPath '$(cygpath -w "$TMP/x")' -Force"
+      WIN_ZIP="$(cygpath -w "$TMP/$ASSET")"
+      WIN_OUT="$(cygpath -w "$TMP/x")"
+      if command -v pwsh >/dev/null 2>&1; then
+        # 步骤本身在 PowerShell 7 下执行；直接复用 PS7 的 Expand-Archive。
+        pwsh -NoProfile -NonInteractive -Command \
+          "Expand-Archive -LiteralPath '$WIN_ZIP' -DestinationPath '$WIN_OUT' -Force"
+      elif command -v powershell.exe >/dev/null 2>&1; then
+        # PS7 父进程会把 PSModulePath 传给 Windows PowerShell 5.1，导致 5.1 错误加载
+        # PS7 的 Microsoft.PowerShell.Archive 并抛 MethodCountCouldNotFindBest；
+        # 清掉 PSModulePath 后再调用（同 oven-sh/bun#49334 的修复）。
+        env -u PSModulePath powershell.exe -NoProfile -NonInteractive -Command \
+          "Expand-Archive -LiteralPath '$WIN_ZIP' -DestinationPath '$WIN_OUT' -Force"
+      elif [ -x /c/Windows/System32/tar.exe ]; then
+        /c/Windows/System32/tar.exe -xf "$WIN_ZIP" -C "$WIN_OUT"
+      else
+        echo "错误: Windows 环境没有可用的 zip 解包工具（unzip/pwsh/powershell/tar）" >&2
+        exit 1
+      fi
     else
-      echo "错误: 系统没有 unzip，也没有可用的 PowerShell/cygpath，无法解包 $ASSET" >&2
+      echo "错误: 系统没有 unzip，且缺少 cygpath，无法解包 $ASSET" >&2
       exit 1
     fi
     ;;
