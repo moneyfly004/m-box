@@ -83,7 +83,20 @@ done
 
 # ---- 3. 解包并定位可执行文件 ----
 case "$ASSET" in
-  *.zip)    unzip -oq "$TMP/$ASSET" -d "$TMP/x" ;;
+  *.zip)
+    # windows-latest 的 Git Bash 镜像可能没有 unzip（2026-12 实测：unzip: command not found）。
+    # 优先 unzip，缺失时回退到 Windows 自带的 PowerShell Expand-Archive。
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -oq "$TMP/$ASSET" -d "$TMP/x"
+    elif command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+      mkdir -p "$TMP/x"
+      powershell.exe -NoProfile -NonInteractive -Command \
+        "Expand-Archive -LiteralPath '$(cygpath -w "$TMP/$ASSET")' -DestinationPath '$(cygpath -w "$TMP/x")' -Force"
+    else
+      echo "错误: 系统没有 unzip，也没有可用的 PowerShell/cygpath，无法解包 $ASSET" >&2
+      exit 1
+    fi
+    ;;
   *.tar.gz) mkdir -p "$TMP/x" && tar -xzf "$TMP/$ASSET" -C "$TMP/x" ;;
 esac
 FOUND="$(find "$TMP/x" -maxdepth 3 -type f -name "$EXE" | head -1)"
